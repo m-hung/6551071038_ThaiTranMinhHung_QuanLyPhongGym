@@ -18,6 +18,8 @@ namespace QLGYM.Forms
         private readonly Dictionary<string, Func<UserControl>> _viewFactories;
         private readonly Dictionary<string, UserControl> _viewCache = new();
 
+        public bool IsLoggedOut { get; private set; }
+
         public FrmAdminMain()
         {
             Text = "IRONFIT GYM - Hệ thống Quản lý Phòng Gym (Admin)";
@@ -99,8 +101,8 @@ namespace QLGYM.Forms
             _btnLogout.Dock = DockStyle.Fill;
             _btnLogout.Click += (s, e) =>
             {
-                using var frm = new FrmLogin();
-                frm.ShowDialog(this);
+                IsLoggedOut = true;
+                Close();
             };
             _navToolTip.SetToolTip(_btnLogout, "Đăng xuất");
             logoutPanel.Controls.Add(_btnLogout);

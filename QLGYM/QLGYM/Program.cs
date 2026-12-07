@@ -13,7 +13,18 @@ namespace QLGYM
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            Application.Run(new FrmAdminMain());
+
+            while (true)
+            {
+                using var login = new FrmLogin();
+                if (login.ShowDialog() != DialogResult.OK)
+                    break;
+
+                using var adminMain = new FrmAdminMain();
+                Application.Run(adminMain);
+                if (!adminMain.IsLoggedOut)
+                    break;
+            }
         }
     }
 }

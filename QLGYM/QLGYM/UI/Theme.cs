@@ -59,7 +59,7 @@ namespace QLGYM.UI
                 BackColor = CardBg,
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 0, 12, 0),
-                Padding = new Padding(16, 14, 16, 14)
+                Padding = new Padding(16, 12, 12, 12)
             };
 
             card.Paint += (s, e) =>
@@ -70,17 +70,26 @@ namespace QLGYM.UI
                 e.Graphics.FillRectangle(accentBrush, 0, 0, 5, card.Height);
             };
 
+            var stack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0)
+            };
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 28));
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 46));
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 26));
+
             var lblTitle = new Label
             {
                 Text = title,
                 Font = FontBody,
                 ForeColor = TextSecondary,
-                AutoSize = false,
+                Dock = DockStyle.Fill,
                 AutoEllipsis = true,
-                Height = 22,
-                Location = new Point(16, 12),
-                Width = card.Width - 28,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                TextAlign = ContentAlignment.BottomLeft
             };
 
             var lblValue = new Label
@@ -88,12 +97,9 @@ namespace QLGYM.UI
                 Text = value,
                 Font = FontKpiValue,
                 ForeColor = TextPrimary,
-                AutoSize = false,
+                Dock = DockStyle.Fill,
                 AutoEllipsis = true,
-                Height = 38,
-                Location = new Point(16, 36),
-                Width = card.Width - 28,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                TextAlign = ContentAlignment.MiddleLeft
             };
 
             var lblTrend = new Label
@@ -101,17 +107,15 @@ namespace QLGYM.UI
                 Text = trendText,
                 Font = FontSmall,
                 ForeColor = accentColor,
-                AutoSize = false,
+                Dock = DockStyle.Fill,
                 AutoEllipsis = true,
-                Height = 20,
-                Location = new Point(16, 80),
-                Width = card.Width - 28,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                TextAlign = ContentAlignment.TopLeft
             };
 
-            card.Controls.Add(lblTitle);
-            card.Controls.Add(lblValue);
-            card.Controls.Add(lblTrend);
+            stack.Controls.Add(lblTitle, 0, 0);
+            stack.Controls.Add(lblValue, 0, 1);
+            stack.Controls.Add(lblTrend, 0, 2);
+            card.Controls.Add(stack);
             return card;
         }
 
@@ -217,9 +221,20 @@ namespace QLGYM.UI
             var header = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 64,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, 0, 0, 8)
+                Padding = new Padding(0, 0, 0, 10)
+            };
+
+            var stack = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                Margin = new Padding(0)
             };
 
             var lblTitle = new Label
@@ -228,7 +243,7 @@ namespace QLGYM.UI
                 Font = FontTitle,
                 ForeColor = TextPrimary,
                 AutoSize = true,
-                Location = new Point(0, 2)
+                Margin = new Padding(0, 0, 0, 2)
             };
 
             var lblSub = new Label
@@ -237,11 +252,12 @@ namespace QLGYM.UI
                 Font = FontSubtitle,
                 ForeColor = TextSecondary,
                 AutoSize = true,
-                Location = new Point(2, 34)
+                Margin = new Padding(2, 0, 0, 0)
             };
 
-            header.Controls.Add(lblTitle);
-            header.Controls.Add(lblSub);
+            stack.Controls.Add(lblTitle);
+            stack.Controls.Add(lblSub);
+            header.Controls.Add(stack);
             return header;
         }
 
