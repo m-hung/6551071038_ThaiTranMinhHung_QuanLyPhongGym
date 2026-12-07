@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Compile Update="Form1.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Forms\FrmAdminMain.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Forms\FrmLogin.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Forms\FrmMemberDetail.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Views\UcCheckIn.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcDashboard.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcEquipment.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcInvoices.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcMembers.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcPackages.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcReports.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcSettings.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcStaff.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Views\UcTrainers.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+  </ItemGroup>
+</Project>
