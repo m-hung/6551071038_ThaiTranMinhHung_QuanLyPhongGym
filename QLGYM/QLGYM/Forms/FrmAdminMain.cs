@@ -128,7 +128,7 @@ namespace QLGYM.Forms
                 ("invoices", "Hóa đơn & Thanh toán"),
                 ("checkin", "Điểm danh / Check-in"),
                 ("reports", "Báo cáo & Thống kê"),
-                ("settings", "Cài đặt hệ thống")
+                ("settings", "Tài khoản")
             };
 
             Button? firstBtn = null;

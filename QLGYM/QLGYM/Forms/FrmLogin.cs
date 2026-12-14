@@ -1,3 +1,5 @@
+using Microsoft.Data.SqlClient;
+using QLGYM.Data;
 using QLGYM.UI;
 
 namespace QLGYM.Forms
@@ -188,8 +190,47 @@ namespace QLGYM.Forms
             btnLogin.Margin = new Padding(0);
             btnLogin.Click += (s, e) =>
             {
-                DialogResult = DialogResult.OK;
-                Close();
+                string user = txtUser.Text.Trim();
+                string pass = txtPass.Text;
+                if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
+                {
+                    MessageBox.Show("Vui lòng nhập tên đăng nhập và mật khẩu.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                try
+                {
+                    string hash = DbHelper.HashPassword(pass);
+                    var dt = DbHelper.Query(
+                        "SELECT MaNV, HoTen, Username, VaiTro, TrangThai FROM dbo.TaiKhoan WHERE Username = @u AND PasswordHash = @p",
+                        new SqlParameter("@u", user),
+                        new SqlParameter("@p", hash));
+
+                    if (dt.Rows.Count == 0)
+                    {
+                        MessageBox.Show("Sai tên đăng nhập hoặc mật khẩu!", "Đăng nhập thất bại", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
+
+                    var row = dt.Rows[0];
+                    if (row["TrangThai"].ToString() != "Đang hoạt động")
+                    {
+                        MessageBox.Show("Tài khoản này đang bị tạm khóa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    SessionContext.MaNV = row["MaNV"].ToString() ?? "";
+                    SessionContext.HoTen = row["HoTen"].ToString() ?? "";
+                    SessionContext.Username = row["Username"].ToString() ?? "";
+                    SessionContext.VaiTro = row["VaiTro"].ToString() ?? "";
+
+                    DialogResult = DialogResult.OK;
+                    Close();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Không thể kết nối CSDL: " + ex.Message, "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             };
             AcceptButton = btnLogin;
 
