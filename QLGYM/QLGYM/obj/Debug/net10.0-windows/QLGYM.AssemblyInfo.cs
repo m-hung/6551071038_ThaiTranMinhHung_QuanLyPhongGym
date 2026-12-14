@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("QLGYM")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d04ff1fecb98dee79eafe42f7e3b41a8465c875e")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+baf3ec822bc8ce23e2cdef0897f239dfbef8290a")]
 [assembly: System.Reflection.AssemblyProductAttribute("QLGYM")]
 [assembly: System.Reflection.AssemblyTitleAttribute("QLGYM")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

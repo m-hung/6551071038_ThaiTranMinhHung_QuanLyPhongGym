@@ -61,7 +61,7 @@ namespace QLGYM.Forms
             _sidebar = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = 240,
+                Width = 270,
                 BackColor = Theme.SidebarBg
             };
 
@@ -229,7 +229,7 @@ namespace QLGYM.Forms
         private void SetSidebarCollapsed(bool collapsed)
         {
             _isSidebarCollapsed = collapsed;
-            _sidebar.Width = collapsed ? 68 : 240;
+            _sidebar.Width = collapsed ? 68 : 270;
             _lblBrand.Text = collapsed ? "IF" : "IRONFIT GYM";
             _lblBrand.Location = collapsed ? new Point(22, 18) : new Point(20, 14);
             _lblRole.Visible = !collapsed;
@@ -237,34 +237,35 @@ namespace QLGYM.Forms
             foreach (var (btn, _, label) in _navButtons)
             {
                 btn.Width = _sidebar.Width;
-                btn.Text = collapsed ? "" : "  " + label;
+                btn.Text = collapsed ? "" : "   " + label;
                 btn.ImageAlign = collapsed ? ContentAlignment.MiddleCenter : ContentAlignment.MiddleLeft;
-                btn.Padding = collapsed ? new Padding(0) : new Padding(18, 0, 12, 0);
+                btn.Padding = collapsed ? new Padding(0) : new Padding(20, 0, 14, 0);
             }
 
-            _btnLogout.Text = collapsed ? "" : "  Đăng xuất";
+            _btnLogout.Text = collapsed ? "" : "   Đăng xuất";
             _btnLogout.ImageAlign = collapsed ? ContentAlignment.MiddleCenter : ContentAlignment.MiddleLeft;
-            _btnLogout.Padding = collapsed ? new Padding(0) : new Padding(10, 0, 12, 0);
+            _btnLogout.Padding = collapsed ? new Padding(0) : new Padding(20, 0, 14, 0);
         }
 
         private Button CreateNavButton(string text, string key, Color foreColor)
         {
             var btn = new Button
             {
-                Text = "  " + text,
+                Text = "   " + text,
                 Tag = key,
                 Image = NavIcons.CreateIcon(key, foreColor, 20),
                 ImageAlign = ContentAlignment.MiddleLeft,
                 TextImageRelation = TextImageRelation.ImageBeforeText,
-                Size = new Size(240, 44),
+                Size = new Size(270, 48),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Theme.SidebarBg,
                 ForeColor = foreColor,
                 Font = new Font("Segoe UI", 10F, FontStyle.Regular),
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(18, 0, 12, 0),
+                Padding = new Padding(20, 0, 14, 0),
                 Cursor = Cursors.Hand,
-                Margin = new Padding(0, 1, 0, 1),
+                Margin = new Padding(0, 2, 0, 2),
+                UseMnemonic = false,
                 UseVisualStyleBackColor = false
             };
             btn.FlatAppearance.BorderSize = 0;
