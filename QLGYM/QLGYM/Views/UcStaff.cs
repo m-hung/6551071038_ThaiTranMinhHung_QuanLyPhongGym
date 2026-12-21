@@ -32,7 +32,7 @@ namespace QLGYM.Views
             var btnAdd = Theme.CreateButton("+ Thêm nhân viên", Theme.Primary, Color.White, 138);
             var btnEdit = Theme.CreateButton("Sửa", Theme.Info, Color.White, 75);
             var btnReset = Theme.CreateButton("Đổi mật khẩu", Theme.Warning, Color.White, 112);
-            var btnLock = Theme.CreateButton("Khóa / Mở TK", Theme.Danger, Color.White, 105);
+            var btnLock = Theme.CreateButton("Khóa Mở TK", Theme.Danger, Color.White, 105);
 
             btnAdd.Click += BtnAdd_Click;
             btnEdit.Click += BtnEdit_Click;
@@ -140,6 +140,7 @@ namespace QLGYM.Views
                 new CrudField { Key = "MaNV", Label = "Mã NV", Value = maNV, ReadOnly = true },
                 new CrudField { Key = "NewPass", Label = "Mật khẩu mới *", IsPassword = true }
             ]);
+            dlg.Size = new Size(dlg.Width + 100, dlg.Height + 60);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
             string newPass = dlg.GetValue("NewPass");
             if (string.IsNullOrEmpty(newPass)) return;

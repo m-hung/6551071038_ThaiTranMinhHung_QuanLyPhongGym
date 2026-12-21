@@ -47,7 +47,6 @@ namespace QLGYM.Forms
                 ["staff"] = () => new UcStaff(),
                 ["equipment"] = () => new UcEquipment(),
                 ["invoices"] = () => new UcInvoices(),
-                ["checkin"] = () => new UcCheckIn(),
                 ["reports"] = () => new UcReports(),
                 ["settings"] = () => new UcSettings()
             };
@@ -126,7 +125,6 @@ namespace QLGYM.Forms
                 ("staff", "Nhân viên & Tài khoản"),
                 ("equipment", "Thiết bị & CSVC"),
                 ("invoices", "Hóa đơn & Thanh toán"),
-                ("checkin", "Điểm danh / Check-in"),
                 ("reports", "Báo cáo & Thống kê"),
                 ("settings", "Tài khoản")
             };

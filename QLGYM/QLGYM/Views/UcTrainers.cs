@@ -46,7 +46,6 @@ namespace QLGYM.Views
             _dgv.Columns.Add("SDT", "Số điện thoại");
             _dgv.Columns.Add("ChuyenMon", "Chuyên môn");
             _dgv.Columns.Add("KinhNghiem", "Kinh nghiệm");
-            _dgv.Columns.Add("HocVien", "Số học viên");
             _dgv.Columns.Add("TrangThai", "Trạng thái");
 
             gridCard.Controls.Add(_dgv);
@@ -60,7 +59,7 @@ namespace QLGYM.Views
             string kw = _txtSearch.Text.Trim();
             string spec = _cbSpec.SelectedIndex > 0 ? _cbSpec.Text : "";
             var dt = DbHelper.Query(
-                @"SELECT MaPT, HoTen, SDT, ChuyenMon, KinhNghiem, SoHocVien, TrangThai FROM dbo.HuanLuyenVien
+                @"SELECT MaPT, HoTen, SDT, ChuyenMon, KinhNghiem, TrangThai FROM dbo.HuanLuyenVien
                   WHERE (@kw = '' OR HoTen LIKE @kwLike OR SDT LIKE @kwLike OR MaPT LIKE @kwLike)
                     AND (@sp = '' OR ChuyenMon = @sp)
                   ORDER BY MaPT",
@@ -70,7 +69,7 @@ namespace QLGYM.Views
 
             _dgv.Rows.Clear();
             foreach (DataRow r in dt.Rows)
-                _dgv.Rows.Add(r["MaPT"], r["HoTen"], r["SDT"], r["ChuyenMon"], r["KinhNghiem"], r["SoHocVien"], r["TrangThai"]);
+                _dgv.Rows.Add(r["MaPT"], r["HoTen"], r["SDT"], r["ChuyenMon"], r["KinhNghiem"], r["TrangThai"]);
         }
 
         private void BtnAdd_Click(object? sender, EventArgs e)
@@ -82,20 +81,17 @@ namespace QLGYM.Views
                 new CrudField { Key = "SDT", Label = "Số điện thoại *" },
                 new CrudField { Key = "ChuyenMon", Label = "Chuyên môn", Options = ["Gym / Thể hình", "Yoga / Pilates", "Boxing / Kickfit", "Cardio / Giảm cân", "Zumba / Fitness"], Value = "Gym / Thể hình" },
                 new CrudField { Key = "KinhNghiem", Label = "Kinh nghiệm", Value = "2 năm" },
-                new CrudField { Key = "SoHocVien", Label = "Số học viên", Value = "0" },
                 new CrudField { Key = "TrangThai", Label = "Trạng thái", Options = ["Đang làm việc", "Nghỉ phép"], Value = "Đang làm việc" }
             ]);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
-            int.TryParse(dlg.GetValue("SoHocVien"), out int hv);
 
             DbHelper.Execute(
-                "INSERT INTO dbo.HuanLuyenVien (MaPT, HoTen, SDT, ChuyenMon, KinhNghiem, SoHocVien, TrangThai) VALUES (@id, @ten, @sdt, @cm, @kn, @hv, @st)",
+                "INSERT INTO dbo.HuanLuyenVien (MaPT, HoTen, SDT, ChuyenMon, KinhNghiem, SoHocVien, TrangThai) VALUES (@id, @ten, @sdt, @cm, @kn, 0, @st)",
                 new SqlParameter("@id", dlg.GetValue("MaPT")),
                 new SqlParameter("@ten", dlg.GetValue("HoTen")),
                 new SqlParameter("@sdt", dlg.GetValue("SDT")),
                 new SqlParameter("@cm", dlg.GetValue("ChuyenMon")),
                 new SqlParameter("@kn", dlg.GetValue("KinhNghiem")),
-                new SqlParameter("@hv", hv),
                 new SqlParameter("@st", dlg.GetValue("TrangThai")));
             LoadData();
         }
@@ -110,20 +106,17 @@ namespace QLGYM.Views
                 new CrudField { Key = "SDT", Label = "Số điện thoại *", Value = _dgv.CurrentRow.Cells["SDT"].Value?.ToString() ?? "" },
                 new CrudField { Key = "ChuyenMon", Label = "Chuyên môn", Options = ["Gym / Thể hình", "Yoga / Pilates", "Boxing / Kickfit", "Cardio / Giảm cân", "Zumba / Fitness"], Value = _dgv.CurrentRow.Cells["ChuyenMon"].Value?.ToString() ?? "" },
                 new CrudField { Key = "KinhNghiem", Label = "Kinh nghiệm", Value = _dgv.CurrentRow.Cells["KinhNghiem"].Value?.ToString() ?? "" },
-                new CrudField { Key = "SoHocVien", Label = "Số học viên", Value = _dgv.CurrentRow.Cells["HocVien"].Value?.ToString() ?? "0" },
                 new CrudField { Key = "TrangThai", Label = "Trạng thái", Options = ["Đang làm việc", "Nghỉ phép"], Value = _dgv.CurrentRow.Cells["TrangThai"].Value?.ToString() ?? "Đang làm việc" }
             ]);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
-            int.TryParse(dlg.GetValue("SoHocVien"), out int hv);
 
             DbHelper.Execute(
-                "UPDATE dbo.HuanLuyenVien SET HoTen=@ten, SDT=@sdt, ChuyenMon=@cm, KinhNghiem=@kn, SoHocVien=@hv, TrangThai=@st WHERE MaPT=@id",
+                "UPDATE dbo.HuanLuyenVien SET HoTen=@ten, SDT=@sdt, ChuyenMon=@cm, KinhNghiem=@kn, TrangThai=@st WHERE MaPT=@id",
                 new SqlParameter("@id", maPT),
                 new SqlParameter("@ten", dlg.GetValue("HoTen")),
                 new SqlParameter("@sdt", dlg.GetValue("SDT")),
                 new SqlParameter("@cm", dlg.GetValue("ChuyenMon")),
                 new SqlParameter("@kn", dlg.GetValue("KinhNghiem")),
-                new SqlParameter("@hv", hv),
                 new SqlParameter("@st", dlg.GetValue("TrangThai")));
             LoadData();
         }

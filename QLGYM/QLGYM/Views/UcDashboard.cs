@@ -83,19 +83,18 @@ namespace QLGYM.Views
             midGrid.Controls.Add(pkgCard, 1, 0);
             root.Controls.Add(midGrid, 0, 2);
 
-            // Recent Check-ins
+            // Monthly Revenue
             var bottomCard = Theme.CreateCard(DockStyle.Fill, new Padding(16));
-            var lblRecent = new Label { Text = "Lượt Check-in gần đây", Font = Theme.FontSection, ForeColor = Theme.TextPrimary, Dock = DockStyle.Top, Height = 30 };
-            var dgvRecent = Theme.CreateStyledGrid();
-            dgvRecent.Columns.Add("ThoiGian", "Thời gian");
-            dgvRecent.Columns.Add("MaHV", "Mã HV");
-            dgvRecent.Columns.Add("HoTen", "Họ và tên");
-            dgvRecent.Columns.Add("TrangThai", "Trạng thái");
-            var dtRecent = DbHelper.Query("SELECT TOP 10 dd.ThoiGian, dd.MaHV, hv.HoTen, dd.TrangThai FROM dbo.DiemDanh dd JOIN dbo.HoiVien hv ON dd.MaHV = hv.MaHV ORDER BY dd.ThoiGian DESC");
-            foreach (DataRow r in dtRecent.Rows)
-                dgvRecent.Rows.Add(Convert.ToDateTime(r["ThoiGian"]).ToString("dd/MM/yyyy HH:mm"), r["MaHV"], r["HoTen"], r["TrangThai"]);
-            bottomCard.Controls.Add(dgvRecent);
-            bottomCard.Controls.Add(lblRecent);
+            var lblRevenue = new Label { Text = $"Doanh thu theo tháng trong năm {DateTime.Now.Year}", Font = Theme.FontSection, ForeColor = Theme.TextPrimary, Dock = DockStyle.Top, Height = 30 };
+            var dgvRevenue = Theme.CreateStyledGrid();
+            dgvRevenue.Columns.Add("Thang", "Tháng");
+            dgvRevenue.Columns.Add("SoHD", "Số hóa đơn");
+            dgvRevenue.Columns.Add("DoanhThu", "Doanh thu (VNĐ)");
+            var dtRevenue = DbHelper.Query("SELECT MONTH(NgayLap) AS Thang, COUNT(*) AS SoHD, ISNULL(SUM(TongTien), 0) AS DoanhThu FROM dbo.HoaDon WHERE YEAR(NgayLap) = YEAR(GETDATE()) GROUP BY MONTH(NgayLap) ORDER BY Thang");
+            foreach (DataRow r in dtRevenue.Rows)
+                dgvRevenue.Rows.Add($"Tháng {r["Thang"]}", r["SoHD"], $"{Convert.ToDecimal(r["DoanhThu"]):N0} đ");
+            bottomCard.Controls.Add(dgvRevenue);
+            bottomCard.Controls.Add(lblRevenue);
 
             root.Controls.Add(bottomCard, 0, 3);
             Controls.Add(root);
