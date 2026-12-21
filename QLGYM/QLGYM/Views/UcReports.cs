@@ -226,41 +226,103 @@ namespace QLGYM.Views
             using var sfd = new SaveFileDialog
             {
                 Title = "Xuất báo cáo doanh thu ra Excel",
-                Filter = "Excel CSV (*.csv)|*.csv",
-                FileName = $"BaoCaoDoanhThu_{year}.csv"
+                Filter = "Excel (*.xls)|*.xls",
+                FileName = $"BaoCaoDoanhThu_{year}.xls"
             };
             if (sfd.ShowDialog(FindForm()) != DialogResult.OK) return;
 
             var sb = new StringBuilder();
-            // Header
-            for (int c = 0; c < _dgv.Columns.Count; c++)
-            {
-                if (c > 0) sb.Append(',');
-                sb.Append(EscapeCsv(_dgv.Columns[c].HeaderText));
-            }
-            sb.AppendLine();
+            sb.AppendLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
+            sb.AppendLine("<?mso-application progid=\"Excel.Sheet\"?>");
+            sb.AppendLine("<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\"");
+            sb.AppendLine(" xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">");
+            sb.AppendLine(" <Styles>");
+            sb.AppendLine("  <Style ss:ID=\"Title\"><Font ss:Bold=\"1\" ss:Size=\"14\" ss:Color=\"#1E3A8A\"/></Style>");
+            sb.AppendLine("  <Style ss:ID=\"Section\"><Font ss:Bold=\"1\" ss:Size=\"11\" ss:Color=\"#1E40AF\"/></Style>");
+            sb.AppendLine("  <Style ss:ID=\"Header\"><Font ss:Bold=\"1\" ss:Color=\"#FFFFFF\"/><Interior ss:Color=\"#2563EB\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\"/><Border ss:Position=\"Top\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\"/><Border ss:Position=\"Left\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\"/></Borders></Style>");
+            sb.AppendLine("  <Style ss:ID=\"Cell\"><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Top\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Left\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\" ss:Color=\"#CBD5E1\"/></Borders></Style>");
+            sb.AppendLine("  <Style ss:ID=\"Total\"><Font ss:Bold=\"1\"/><Interior ss:Color=\"#EFF6FF\" ss:Pattern=\"Solid\"/><Borders><Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\"/><Border ss:Position=\"Top\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\"/><Border ss:Position=\"Left\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\"/><Border ss:Position=\"Right\" ss:LineStyle=\"Continuous\" ss:Weight=\"1\"/></Borders></Style>");
+            sb.AppendLine(" </Styles>");
+            sb.AppendLine($" <Worksheet ss:Name=\"BaoCao_{year}\">");
+            sb.AppendLine("  <Table>");
+            sb.AppendLine("   <Column ss:Width=\"110\"/>");
+            sb.AppendLine("   <Column ss:Width=\"100\"/>");
+            sb.AppendLine("   <Column ss:Width=\"95\"/>");
+            sb.AppendLine("   <Column ss:Width=\"150\"/>");
+            sb.AppendLine("   <Column ss:Width=\"210\"/>");
+            sb.AppendLine("   <Column ss:Width=\"115\"/>");
+            sb.AppendLine("   <Column ss:Width=\"115\"/>");
+            sb.AppendLine("   <Column ss:Width=\"130\"/>");
 
-            // Rows
+            // Title
+            sb.AppendLine($"   <Row><Cell ss:StyleID=\"Title\"><Data ss:Type=\"String\">BÁO CÁO DOANH THU NĂM {year}</Data></Cell></Row>");
+            sb.AppendLine($"   <Row><Cell><Data ss:Type=\"String\">Ngày xuất:</Data></Cell><Cell><Data ss:Type=\"String\">{DateTime.Now:dd/MM/yyyy HH:mm}</Data></Cell></Row>");
+            sb.AppendLine("   <Row/>");
+
+            // I. Bảng doanh thu các tháng
+            sb.AppendLine("   <Row><Cell ss:StyleID=\"Section\"><Data ss:Type=\"String\">I. BẢNG DOANH THU CÁC THÁNG</Data></Cell></Row>");
+            sb.Append("   <Row>");
+            for (int c = 0; c < _dgv.Columns.Count; c++)
+                sb.Append($"<Cell ss:StyleID=\"Header\"><Data ss:Type=\"String\">{EscXml(_dgv.Columns[c].HeaderText)}</Data></Cell>");
+            sb.AppendLine("</Row>");
+
             foreach (DataGridViewRow row in _dgv.Rows)
             {
                 if (row.IsNewRow) continue;
+                sb.Append("   <Row>");
                 for (int c = 0; c < _dgv.Columns.Count; c++)
-                {
-                    if (c > 0) sb.Append(',');
-                    sb.Append(EscapeCsv(row.Cells[c].Value?.ToString() ?? ""));
-                }
-                sb.AppendLine();
+                    sb.Append($"<Cell ss:StyleID=\"Cell\"><Data ss:Type=\"String\">{EscXml(row.Cells[c].Value?.ToString() ?? "")}</Data></Cell>");
+                sb.AppendLine("</Row>");
             }
+            sb.AppendLine($"   <Row><Cell ss:StyleID=\"Total\"><Data ss:Type=\"String\">Tổng cộng</Data></Cell><Cell ss:StyleID=\"Total\"/><Cell ss:StyleID=\"Total\"/><Cell ss:StyleID=\"Total\"><Data ss:Type=\"String\">{_monthlyRevenue.Sum():N0} đ</Data></Cell></Row>");
+            sb.AppendLine("   <Row/>");
+
+            // II. Bảng chi tiết các khoản thu
+            sb.AppendLine("   <Row><Cell ss:StyleID=\"Section\"><Data ss:Type=\"String\">II. BẢNG CHI TIẾT CÁC KHOẢN THU</Data></Cell></Row>");
+            string[] detailHeaders = ["Mã HĐ", "Ngày lập", "Mã HV", "Hội viên", "Nội dung", "Phương thức", "Trạng thái", "Số tiền (VNĐ)"];
+            sb.Append("   <Row>");
+            foreach (var h in detailHeaders)
+                sb.Append($"<Cell ss:StyleID=\"Header\"><Data ss:Type=\"String\">{EscXml(h)}</Data></Cell>");
+            sb.AppendLine("</Row>");
+
+            var dtDetails = DbHelper.Query(
+                @"SELECT hd.MaHD, hd.NgayLap, hd.MaHV, hv.HoTen, hd.NoiDung, hd.PhuongThuc, hd.TrangThai, hd.TongTien
+                  FROM dbo.HoaDon hd
+                  LEFT JOIN dbo.HoiVien hv ON hd.MaHV = hv.MaHV
+                  WHERE YEAR(hd.NgayLap) = @y
+                  ORDER BY hd.NgayLap ASC, hd.MaHD ASC",
+                new SqlParameter("@y", year));
+
+            foreach (DataRow r in dtDetails.Rows)
+            {
+                string ngay = r["NgayLap"] == DBNull.Value ? "" : Convert.ToDateTime(r["NgayLap"]).ToString("dd/MM/yyyy");
+                string tien = $"{Convert.ToDecimal(r["TongTien"]):N0} đ";
+                string[] vals =
+                [
+                    r["MaHD"]?.ToString() ?? "",
+                    ngay,
+                    r["MaHV"]?.ToString() ?? "",
+                    r["HoTen"]?.ToString() ?? "",
+                    r["NoiDung"]?.ToString() ?? "",
+                    r["PhuongThuc"]?.ToString() ?? "",
+                    r["TrangThai"]?.ToString() ?? "",
+                    tien
+                ];
+                sb.Append("   <Row>");
+                foreach (var v in vals)
+                    sb.Append($"<Cell ss:StyleID=\"Cell\"><Data ss:Type=\"String\">{EscXml(v)}</Data></Cell>");
+                sb.AppendLine("</Row>");
+            }
+
+            sb.AppendLine("  </Table>");
+            sb.AppendLine(" </Worksheet>");
+            sb.AppendLine("</Workbook>");
 
             File.WriteAllText(sfd.FileName, sb.ToString(), new UTF8Encoding(true));
             MessageBox.Show($"Đã xuất báo cáo thành công:\n{sfd.FileName}", "Xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        private static string EscapeCsv(string value)
-        {
-            if (value.Contains(',') || value.Contains('"') || value.Contains('\n'))
-                return $"\"{value.Replace("\"", "\"\"")}\"";
-            return value;
-        }
+        private static string EscXml(string value) =>
+            System.Security.SecurityElement.Escape(value) ?? "";
     }
 }
