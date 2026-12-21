@@ -137,10 +137,10 @@ namespace QLGYM.Views
             }
 
             var dtMem = DbHelper.Query(
-                @"SELECT MONTH(NgayDangKy) AS Thang, COUNT(*) AS SoHV
+                @"SELECT MONTH(NgayBatDau) AS Thang, COUNT(*) AS SoHV
                   FROM dbo.HoiVien
-                  WHERE YEAR(NgayDangKy) = @y
-                  GROUP BY MONTH(NgayDangKy)",
+                  WHERE YEAR(NgayBatDau) = @y
+                  GROUP BY MONTH(NgayBatDau)",
                 new SqlParameter("@y", year));
 
             foreach (DataRow r in dtMem.Rows)
