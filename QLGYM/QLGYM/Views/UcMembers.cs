@@ -1,5 +1,3 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.Forms;
 using QLGYM.UI;
@@ -84,41 +82,43 @@ namespace QLGYM.Views
 
         private void LoadPackagesFilter()
         {
-            var dt = DbHelper.Query("SELECT TenGoi FROM dbo.GoiTap ORDER BY MaGoi");
             _cbPkg.Items.Clear();
             _cbPkg.Items.Add("Tất cả gói tập");
-            foreach (DataRow r in dt.Rows)
-                _cbPkg.Items.Add(r["TenGoi"].ToString()!);
+            foreach (var g in JsonDataStore.Data.GoiTaps.OrderBy(x => x.MaGoi))
+                _cbPkg.Items.Add(g.TenGoi);
             _cbPkg.SelectedIndex = 0;
         }
 
         private void LoadData()
         {
+            var db = JsonDataStore.Data;
             string kw = _txtSearch.Text.Trim();
             string status = _cbStatus.SelectedIndex > 0 ? _cbStatus.Text : "";
             string pkg = _cbPkg.SelectedIndex > 0 ? _cbPkg.Text : "";
 
-            string sql = @"SELECT hv.MaHV, hv.HoTen, hv.GioiTinh, hv.SDT, ISNULL(gt.TenGoi, N'Chưa đăng ký') AS TenGoi,
-                                  hv.NgayBatDau, hv.NgayHetHan, hv.TrangThai
-                           FROM dbo.HoiVien hv
-                           LEFT JOIN dbo.GoiTap gt ON hv.MaGoi = gt.MaGoi
-                           WHERE (@kw = '' OR hv.MaHV LIKE @kwLike OR hv.HoTen LIKE @kwLike OR hv.SDT LIKE @kwLike)
-                             AND (@st = '' OR hv.TrangThai = @st)
-                             AND (@pkg = '' OR gt.TenGoi = @pkg)
-                           ORDER BY hv.MaHV";
-
-            var dt = DbHelper.Query(sql,
-                new SqlParameter("@kw", kw),
-                new SqlParameter("@kwLike", $"%{kw}%"),
-                new SqlParameter("@st", status),
-                new SqlParameter("@pkg", pkg));
+            var list = db.HoiViens
+                .Where(hv =>
+                {
+                    string tenGoi = db.GoiTaps.FirstOrDefault(g => g.MaGoi == hv.MaGoi)?.TenGoi ?? "Chưa đăng ký";
+                    bool matchKw = string.IsNullOrEmpty(kw)
+                        || hv.MaHV.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                        || hv.HoTen.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                        || hv.SDT.Contains(kw, StringComparison.OrdinalIgnoreCase);
+                    bool matchSt = string.IsNullOrEmpty(status) || hv.TrangThai == status;
+                    bool matchPkg = string.IsNullOrEmpty(pkg) || tenGoi == pkg;
+                    return matchKw && matchSt && matchPkg;
+                })
+                .OrderBy(hv => hv.MaHV);
 
             _dgv.Rows.Clear();
-            foreach (DataRow r in dt.Rows)
+            foreach (var hv in list)
             {
-                string ngayBD = r["NgayBatDau"] == DBNull.Value ? "" : Convert.ToDateTime(r["NgayBatDau"]).ToString("dd/MM/yyyy");
-                string ngayHH = r["NgayHetHan"] == DBNull.Value ? "" : Convert.ToDateTime(r["NgayHetHan"]).ToString("dd/MM/yyyy");
-                _dgv.Rows.Add(r["MaHV"], r["HoTen"], r["GioiTinh"], r["SDT"], r["TenGoi"], ngayBD, ngayHH, r["TrangThai"]);
+                string tenGoi = db.GoiTaps.FirstOrDefault(g => g.MaGoi == hv.MaGoi)?.TenGoi ?? "Chưa đăng ký";
+                _dgv.Rows.Add(
+                    hv.MaHV, hv.HoTen, hv.GioiTinh, hv.SDT, tenGoi,
+                    hv.NgayBatDau?.ToString("dd/MM/yyyy") ?? "",
+                    hv.NgayHetHan?.ToString("dd/MM/yyyy") ?? "",
+                    hv.TrangThai);
             }
         }
 
@@ -132,12 +132,14 @@ namespace QLGYM.Views
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            DbHelper.Execute(
-                @"UPDATE dbo.HoiVien
-                  SET NgayHetHan = DATEADD(DAY, 30, CASE WHEN NgayHetHan > GETDATE() THEN NgayHetHan ELSE GETDATE() END),
-                      TrangThai = N'Đang tập'
-                  WHERE MaHV = @id",
-                new SqlParameter("@id", maHV));
+            var hv = JsonDataStore.Data.HoiViens.FirstOrDefault(x => x.MaHV == maHV);
+            if (hv != null)
+            {
+                var baseDate = hv.NgayHetHan.HasValue && hv.NgayHetHan.Value > DateTime.Today ? hv.NgayHetHan.Value : DateTime.Today;
+                hv.NgayHetHan = baseDate.AddDays(30);
+                hv.TrangThai = "Đang tập";
+                JsonDataStore.Save();
+            }
             LoadData();
         }
 
@@ -151,9 +153,9 @@ namespace QLGYM.Views
                 "Xác nhận xóa", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
-            DbHelper.Execute("DELETE FROM dbo.DiemDanh WHERE MaHV = @id", new SqlParameter("@id", maHV));
-            DbHelper.Execute("DELETE FROM dbo.HoaDon WHERE MaHV = @id", new SqlParameter("@id", maHV));
-            DbHelper.Execute("DELETE FROM dbo.HoiVien WHERE MaHV = @id", new SqlParameter("@id", maHV));
+            JsonDataStore.Data.HoaDons.RemoveAll(x => x.MaHV == maHV);
+            JsonDataStore.Data.HoiViens.RemoveAll(x => x.MaHV == maHV);
+            JsonDataStore.Save();
             LoadData();
         }
     }

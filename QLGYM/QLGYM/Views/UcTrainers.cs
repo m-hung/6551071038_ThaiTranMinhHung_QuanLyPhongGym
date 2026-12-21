@@ -1,5 +1,3 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -58,23 +56,19 @@ namespace QLGYM.Views
         {
             string kw = _txtSearch.Text.Trim();
             string spec = _cbSpec.SelectedIndex > 0 ? _cbSpec.Text : "";
-            var dt = DbHelper.Query(
-                @"SELECT MaPT, HoTen, SDT, ChuyenMon, KinhNghiem, TrangThai FROM dbo.HuanLuyenVien
-                  WHERE (@kw = '' OR HoTen LIKE @kwLike OR SDT LIKE @kwLike OR MaPT LIKE @kwLike)
-                    AND (@sp = '' OR ChuyenMon = @sp)
-                  ORDER BY MaPT",
-                new SqlParameter("@kw", kw),
-                new SqlParameter("@kwLike", $"%{kw}%"),
-                new SqlParameter("@sp", spec));
+            var list = JsonDataStore.Data.HuanLuyenViens
+                .Where(p => (string.IsNullOrEmpty(kw) || p.HoTen.Contains(kw, StringComparison.OrdinalIgnoreCase) || p.SDT.Contains(kw, StringComparison.OrdinalIgnoreCase) || p.MaPT.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                         && (string.IsNullOrEmpty(spec) || p.ChuyenMon == spec))
+                .OrderBy(p => p.MaPT);
 
             _dgv.Rows.Clear();
-            foreach (DataRow r in dt.Rows)
-                _dgv.Rows.Add(r["MaPT"], r["HoTen"], r["SDT"], r["ChuyenMon"], r["KinhNghiem"], r["TrangThai"]);
+            foreach (var r in list)
+                _dgv.Rows.Add(r.MaPT, r.HoTen, r.SDT, r.ChuyenMon, r.KinhNghiem, r.TrangThai);
         }
 
         private void BtnAdd_Click(object? sender, EventArgs e)
         {
-            string nextId = DbHelper.NextCode("dbo.HuanLuyenVien", "MaPT", "PT", 2);
+            string nextId = JsonDataStore.NextCode(JsonDataStore.Data.HuanLuyenViens.Select(x => x.MaPT), "PT", 2);
             using var dlg = new CrudDialog("Thêm Huấn luyện viên (PT)", [
                 new CrudField { Key = "MaPT", Label = "Mã PT", Value = nextId, ReadOnly = true },
                 new CrudField { Key = "HoTen", Label = "Họ và tên *" },
@@ -85,14 +79,17 @@ namespace QLGYM.Views
             ]);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-            DbHelper.Execute(
-                "INSERT INTO dbo.HuanLuyenVien (MaPT, HoTen, SDT, ChuyenMon, KinhNghiem, SoHocVien, TrangThai) VALUES (@id, @ten, @sdt, @cm, @kn, 0, @st)",
-                new SqlParameter("@id", dlg.GetValue("MaPT")),
-                new SqlParameter("@ten", dlg.GetValue("HoTen")),
-                new SqlParameter("@sdt", dlg.GetValue("SDT")),
-                new SqlParameter("@cm", dlg.GetValue("ChuyenMon")),
-                new SqlParameter("@kn", dlg.GetValue("KinhNghiem")),
-                new SqlParameter("@st", dlg.GetValue("TrangThai")));
+            JsonDataStore.Data.HuanLuyenViens.Add(new HuanLuyenVien
+            {
+                MaPT = dlg.GetValue("MaPT"),
+                HoTen = dlg.GetValue("HoTen"),
+                SDT = dlg.GetValue("SDT"),
+                ChuyenMon = dlg.GetValue("ChuyenMon"),
+                KinhNghiem = dlg.GetValue("KinhNghiem"),
+                SoHocVien = 0,
+                TrangThai = dlg.GetValue("TrangThai")
+            });
+            JsonDataStore.Save();
             LoadData();
         }
 
@@ -110,14 +107,16 @@ namespace QLGYM.Views
             ]);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-            DbHelper.Execute(
-                "UPDATE dbo.HuanLuyenVien SET HoTen=@ten, SDT=@sdt, ChuyenMon=@cm, KinhNghiem=@kn, TrangThai=@st WHERE MaPT=@id",
-                new SqlParameter("@id", maPT),
-                new SqlParameter("@ten", dlg.GetValue("HoTen")),
-                new SqlParameter("@sdt", dlg.GetValue("SDT")),
-                new SqlParameter("@cm", dlg.GetValue("ChuyenMon")),
-                new SqlParameter("@kn", dlg.GetValue("KinhNghiem")),
-                new SqlParameter("@st", dlg.GetValue("TrangThai")));
+            var pt = JsonDataStore.Data.HuanLuyenViens.FirstOrDefault(x => x.MaPT == maPT);
+            if (pt != null)
+            {
+                pt.HoTen = dlg.GetValue("HoTen");
+                pt.SDT = dlg.GetValue("SDT");
+                pt.ChuyenMon = dlg.GetValue("ChuyenMon");
+                pt.KinhNghiem = dlg.GetValue("KinhNghiem");
+                pt.TrangThai = dlg.GetValue("TrangThai");
+                JsonDataStore.Save();
+            }
             LoadData();
         }
 
@@ -126,7 +125,8 @@ namespace QLGYM.Views
             if (_dgv.CurrentRow == null) return;
             string maPT = _dgv.CurrentRow.Cells["MaPT"].Value?.ToString() ?? "";
             if (MessageBox.Show($"Xóa PT {maPT}?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-            DbHelper.Execute("DELETE FROM dbo.HuanLuyenVien WHERE MaPT=@id", new SqlParameter("@id", maPT));
+            JsonDataStore.Data.HuanLuyenViens.RemoveAll(x => x.MaPT == maPT);
+            JsonDataStore.Save();
             LoadData();
         }
     }

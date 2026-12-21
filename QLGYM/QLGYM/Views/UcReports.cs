@@ -1,7 +1,5 @@
-using System.Data;
 using System.Drawing.Drawing2D;
 using System.Text;
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -119,35 +117,23 @@ namespace QLGYM.Views
             int[] invoiceCounts = new int[12];
             int[] newMembers = new int[12];
 
-            var dtRev = DbHelper.Query(
-                @"SELECT MONTH(NgayLap) AS Thang, COUNT(*) AS SoHD, ISNULL(SUM(TongTien), 0) AS DoanhThu
-                  FROM dbo.HoaDon
-                  WHERE YEAR(NgayLap) = @y
-                  GROUP BY MONTH(NgayLap)",
-                new SqlParameter("@y", year));
+            var db = JsonDataStore.Data;
 
-            foreach (DataRow r in dtRev.Rows)
+            foreach (var g in db.HoaDons.Where(h => h.NgayLap.Year == year).GroupBy(h => h.NgayLap.Month))
             {
-                int m = Convert.ToInt32(r["Thang"]);
+                int m = g.Key;
                 if (m >= 1 && m <= 12)
                 {
-                    invoiceCounts[m - 1] = Convert.ToInt32(r["SoHD"]);
-                    _monthlyRevenue[m - 1] = Convert.ToDecimal(r["DoanhThu"]);
+                    invoiceCounts[m - 1] = g.Count();
+                    _monthlyRevenue[m - 1] = g.Sum(x => x.TongTien);
                 }
             }
 
-            var dtMem = DbHelper.Query(
-                @"SELECT MONTH(NgayBatDau) AS Thang, COUNT(*) AS SoHV
-                  FROM dbo.HoiVien
-                  WHERE YEAR(NgayBatDau) = @y
-                  GROUP BY MONTH(NgayBatDau)",
-                new SqlParameter("@y", year));
-
-            foreach (DataRow r in dtMem.Rows)
+            foreach (var g in db.HoiViens.Where(h => h.NgayBatDau.HasValue && h.NgayBatDau.Value.Year == year).GroupBy(h => h.NgayBatDau!.Value.Month))
             {
-                int m = Convert.ToInt32(r["Thang"]);
+                int m = g.Key;
                 if (m >= 1 && m <= 12)
-                    newMembers[m - 1] = Convert.ToInt32(r["SoHV"]);
+                    newMembers[m - 1] = g.Count();
             }
 
             _dgv.Rows.Clear();
@@ -285,29 +271,18 @@ namespace QLGYM.Views
                 sb.Append($"<Cell ss:StyleID=\"Header\"><Data ss:Type=\"String\">{EscXml(h)}</Data></Cell>");
             sb.AppendLine("</Row>");
 
-            var dtDetails = DbHelper.Query(
-                @"SELECT hd.MaHD, hd.NgayLap, hd.MaHV, hv.HoTen, hd.NoiDung, hd.PhuongThuc, hd.TrangThai, hd.TongTien
-                  FROM dbo.HoaDon hd
-                  LEFT JOIN dbo.HoiVien hv ON hd.MaHV = hv.MaHV
-                  WHERE YEAR(hd.NgayLap) = @y
-                  ORDER BY hd.NgayLap ASC, hd.MaHD ASC",
-                new SqlParameter("@y", year));
+            var db = JsonDataStore.Data;
+            var details = db.HoaDons
+                .Where(h => h.NgayLap.Year == year)
+                .OrderBy(h => h.NgayLap)
+                .ThenBy(h => h.MaHD);
 
-            foreach (DataRow r in dtDetails.Rows)
+            foreach (var hd in details)
             {
-                string ngay = r["NgayLap"] == DBNull.Value ? "" : Convert.ToDateTime(r["NgayLap"]).ToString("dd/MM/yyyy");
-                string tien = $"{Convert.ToDecimal(r["TongTien"]):N0} đ";
-                string[] vals =
-                [
-                    r["MaHD"]?.ToString() ?? "",
-                    ngay,
-                    r["MaHV"]?.ToString() ?? "",
-                    r["HoTen"]?.ToString() ?? "",
-                    r["NoiDung"]?.ToString() ?? "",
-                    r["PhuongThuc"]?.ToString() ?? "",
-                    r["TrangThai"]?.ToString() ?? "",
-                    tien
-                ];
+                string tenHV = db.HoiViens.FirstOrDefault(x => x.MaHV == hd.MaHV)?.HoTen ?? "";
+                string ngay = hd.NgayLap.ToString("dd/MM/yyyy");
+                string tien = $"{hd.TongTien:N0} đ";
+                string[] vals = [hd.MaHD, ngay, hd.MaHV, tenHV, hd.NoiDung, hd.PhuongThuc, hd.TrangThai, tien];
                 sb.Append("   <Row>");
                 foreach (var v in vals)
                     sb.Append($"<Cell ss:StyleID=\"Cell\"><Data ss:Type=\"String\">{EscXml(v)}</Data></Cell>");

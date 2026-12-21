@@ -1,5 +1,3 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -68,37 +66,40 @@ namespace QLGYM.Views
 
         private void LoadData()
         {
+            var db = JsonDataStore.Data;
             string kw = _txtSearch.Text.Trim();
             string method = _cbMethod.SelectedIndex > 0 ? _cbMethod.Text : "";
-            var dt = DbHelper.Query(
-                @"SELECT hd.MaHD, hv.HoTen, hd.NoiDung, hd.TongTien, hd.PhuongThuc, hd.NgayLap, hd.NguoiLap, hd.TrangThai
-                  FROM dbo.HoaDon hd
-                  JOIN dbo.HoiVien hv ON hd.MaHV = hv.MaHV
-                  WHERE (@kw = '' OR hd.MaHD LIKE @kwLike OR hv.HoTen LIKE @kwLike)
-                    AND (@m = '' OR hd.PhuongThuc = @m)
-                    AND hd.NgayLap BETWEEN @from AND @to
-                  ORDER BY hd.NgayLap DESC, hd.MaHD DESC",
-                new SqlParameter("@kw", kw),
-                new SqlParameter("@kwLike", $"%{kw}%"),
-                new SqlParameter("@m", method),
-                new SqlParameter("@from", _dtFrom.Value.Date),
-                new SqlParameter("@to", _dtTo.Value.Date));
+            var from = _dtFrom.Value.Date;
+            var to = _dtTo.Value.Date;
+
+            var list = db.HoaDons
+                .Where(hd =>
+                {
+                    string tenHV = db.HoiViens.FirstOrDefault(h => h.MaHV == hd.MaHV)?.HoTen ?? "";
+                    bool matchKw = string.IsNullOrEmpty(kw)
+                        || hd.MaHD.Contains(kw, StringComparison.OrdinalIgnoreCase)
+                        || tenHV.Contains(kw, StringComparison.OrdinalIgnoreCase);
+                    bool matchM = string.IsNullOrEmpty(method) || hd.PhuongThuc == method;
+                    bool matchDate = hd.NgayLap.Date >= from && hd.NgayLap.Date <= to;
+                    return matchKw && matchM && matchDate;
+                })
+                .OrderByDescending(hd => hd.NgayLap)
+                .ThenByDescending(hd => hd.MaHD);
 
             _dgv.Rows.Clear();
-            foreach (DataRow r in dt.Rows)
+            foreach (var r in list)
             {
-                decimal tien = Convert.ToDecimal(r["TongTien"]);
+                string tenHV = db.HoiViens.FirstOrDefault(h => h.MaHV == r.MaHV)?.HoTen ?? "";
                 _dgv.Rows.Add(
-                    r["MaHD"], r["HoTen"], r["NoiDung"], $"{tien:N0} đ",
-                    r["PhuongThuc"], Convert.ToDateTime(r["NgayLap"]).ToString("dd/MM/yyyy"),
-                    r["NguoiLap"], r["TrangThai"]);
+                    r.MaHD, tenHV, r.NoiDung, $"{r.TongTien:N0} đ",
+                    r.PhuongThuc, r.NgayLap.ToString("dd/MM/yyyy"),
+                    r.NguoiLap, r.TrangThai);
             }
         }
 
         private void BtnAdd_Click(object? sender, EventArgs e)
         {
-            var membersDt = DbHelper.Query("SELECT MaHV FROM dbo.HoiVien ORDER BY MaHV");
-            var memberIds = membersDt.Rows.Cast<DataRow>().Select(r => r["MaHV"].ToString()!).ToArray();
+            var memberIds = JsonDataStore.Data.HoiViens.OrderBy(h => h.MaHV).Select(h => h.MaHV).ToArray();
             if (memberIds.Length == 0)
             {
                 MessageBox.Show("Chưa có hội viên nào trong hệ thống!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -122,17 +123,18 @@ namespace QLGYM.Views
                 return;
             }
 
-            DbHelper.Execute(
-                @"INSERT INTO dbo.HoaDon (MaHD, MaHV, NoiDung, TongTien, PhuongThuc, NgayLap, NguoiLap, TrangThai)
-                  VALUES (@id, @hv, @nd, @tien, @pt, @ngay, @nl, @tt)",
-                new SqlParameter("@id", dlg.GetValue("MaHD")),
-                new SqlParameter("@hv", dlg.GetValue("MaHV")),
-                new SqlParameter("@nd", dlg.GetValue("NoiDung")),
-                new SqlParameter("@tien", tien),
-                new SqlParameter("@pt", dlg.GetValue("PhuongThuc")),
-                new SqlParameter("@ngay", DateTime.Today),
-                new SqlParameter("@nl", SessionContext.HoTen),
-                new SqlParameter("@tt", dlg.GetValue("TrangThai")));
+            JsonDataStore.Data.HoaDons.Add(new HoaDon
+            {
+                MaHD = dlg.GetValue("MaHD"),
+                MaHV = dlg.GetValue("MaHV"),
+                NoiDung = dlg.GetValue("NoiDung"),
+                TongTien = tien,
+                PhuongThuc = dlg.GetValue("PhuongThuc"),
+                NgayLap = DateTime.Today,
+                NguoiLap = SessionContext.HoTen,
+                TrangThai = dlg.GetValue("TrangThai")
+            });
+            JsonDataStore.Save();
             LoadData();
         }
 
@@ -140,7 +142,12 @@ namespace QLGYM.Views
         {
             if (_dgv.CurrentRow == null) return;
             string maHD = _dgv.CurrentRow.Cells["MaHD"].Value?.ToString() ?? "";
-            DbHelper.Execute("UPDATE dbo.HoaDon SET TrangThai=N'Đã thanh toán' WHERE MaHD=@id", new SqlParameter("@id", maHD));
+            var hd = JsonDataStore.Data.HoaDons.FirstOrDefault(x => x.MaHD == maHD);
+            if (hd != null)
+            {
+                hd.TrangThai = "Đã thanh toán";
+                JsonDataStore.Save();
+            }
             LoadData();
         }
 
@@ -149,7 +156,8 @@ namespace QLGYM.Views
             if (_dgv.CurrentRow == null) return;
             string maHD = _dgv.CurrentRow.Cells["MaHD"].Value?.ToString() ?? "";
             if (MessageBox.Show($"Xóa hóa đơn {maHD}?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-            DbHelper.Execute("DELETE FROM dbo.HoaDon WHERE MaHD=@id", new SqlParameter("@id", maHD));
+            JsonDataStore.Data.HoaDons.RemoveAll(x => x.MaHD == maHD);
+            JsonDataStore.Save();
             LoadData();
         }
     }

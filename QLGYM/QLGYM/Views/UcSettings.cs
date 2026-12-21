@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -55,21 +54,17 @@ namespace QLGYM.Views
                 }
 
                 string oldHash = DbHelper.HashPassword(txtOldPass.Text);
-                var count = Convert.ToInt32(DbHelper.Scalar(
-                    "SELECT COUNT(*) FROM dbo.TaiKhoan WHERE Username=@u AND PasswordHash=@p",
-                    new SqlParameter("@u", SessionContext.Username),
-                    new SqlParameter("@p", oldHash)) ?? 0);
+                var acc = JsonDataStore.Data.TaiKhoans.FirstOrDefault(t =>
+                    t.Username == SessionContext.Username && t.PasswordHash == oldHash);
 
-                if (count == 0)
+                if (acc == null)
                 {
                     MessageBox.Show("Mật khẩu hiện tại không đúng!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
 
-                DbHelper.Execute(
-                    "UPDATE dbo.TaiKhoan SET PasswordHash=@np WHERE Username=@u",
-                    new SqlParameter("@np", DbHelper.HashPassword(txtNewPass.Text)),
-                    new SqlParameter("@u", SessionContext.Username));
+                acc.PasswordHash = DbHelper.HashPassword(txtNewPass.Text);
+                JsonDataStore.Save();
 
                 txtOldPass.Clear();
                 txtNewPass.Clear();

@@ -1,5 +1,3 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -58,26 +56,19 @@ namespace QLGYM.Views
         {
             string kw = _txtSearch.Text.Trim();
             string st = _cbStatus.SelectedIndex > 0 ? _cbStatus.Text : "";
-            var dt = DbHelper.Query(
-                @"SELECT MaGoi, TenGoi, ThoiHanNgay, Gia, QuyenLoi, TrangThai FROM dbo.GoiTap
-                  WHERE (@kw = '' OR TenGoi LIKE @kwLike OR MaGoi LIKE @kwLike)
-                    AND (@st = '' OR TrangThai = @st)
-                  ORDER BY MaGoi",
-                new SqlParameter("@kw", kw),
-                new SqlParameter("@kwLike", $"%{kw}%"),
-                new SqlParameter("@st", st));
+            var list = JsonDataStore.Data.GoiTaps
+                .Where(g => (string.IsNullOrEmpty(kw) || g.TenGoi.Contains(kw, StringComparison.OrdinalIgnoreCase) || g.MaGoi.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                         && (string.IsNullOrEmpty(st) || g.TrangThai == st))
+                .OrderBy(g => g.MaGoi);
 
             _dgv.Rows.Clear();
-            foreach (DataRow r in dt.Rows)
-            {
-                decimal gia = Convert.ToDecimal(r["Gia"]);
-                _dgv.Rows.Add(r["MaGoi"], r["TenGoi"], r["ThoiHanNgay"], $"{gia:N0} đ", r["QuyenLoi"], r["TrangThai"]);
-            }
+            foreach (var r in list)
+                _dgv.Rows.Add(r.MaGoi, r.TenGoi, r.ThoiHanNgay, $"{r.Gia:N0} đ", r.QuyenLoi, r.TrangThai);
         }
 
         private void BtnAdd_Click(object? sender, EventArgs e)
         {
-            string nextId = DbHelper.NextCode("dbo.GoiTap", "MaGoi", "GT", 2);
+            string nextId = JsonDataStore.NextCode(JsonDataStore.Data.GoiTaps.Select(x => x.MaGoi), "GT", 2);
             using var dlg = new CrudDialog("Thêm gói tập mới", [
                 new CrudField { Key = "MaGoi", Label = "Mã gói", Value = nextId, ReadOnly = true },
                 new CrudField { Key = "TenGoi", Label = "Tên gói tập *" },
@@ -94,14 +85,16 @@ namespace QLGYM.Views
                 return;
             }
 
-            DbHelper.Execute(
-                "INSERT INTO dbo.GoiTap (MaGoi, TenGoi, ThoiHanNgay, Gia, QuyenLoi, TrangThai) VALUES (@id, @ten, @days, @gia, @ql, @st)",
-                new SqlParameter("@id", dlg.GetValue("MaGoi")),
-                new SqlParameter("@ten", dlg.GetValue("TenGoi")),
-                new SqlParameter("@days", days),
-                new SqlParameter("@gia", gia),
-                new SqlParameter("@ql", dlg.GetValue("QuyenLoi")),
-                new SqlParameter("@st", dlg.GetValue("TrangThai")));
+            JsonDataStore.Data.GoiTaps.Add(new GoiTap
+            {
+                MaGoi = dlg.GetValue("MaGoi"),
+                TenGoi = dlg.GetValue("TenGoi"),
+                ThoiHanNgay = days,
+                Gia = gia,
+                QuyenLoi = dlg.GetValue("QuyenLoi"),
+                TrangThai = dlg.GetValue("TrangThai")
+            });
+            JsonDataStore.Save();
             LoadData();
         }
 
@@ -127,14 +120,16 @@ namespace QLGYM.Views
                 return;
             }
 
-            DbHelper.Execute(
-                "UPDATE dbo.GoiTap SET TenGoi=@ten, ThoiHanNgay=@days, Gia=@gia, QuyenLoi=@ql, TrangThai=@st WHERE MaGoi=@id",
-                new SqlParameter("@id", maGoi),
-                new SqlParameter("@ten", dlg.GetValue("TenGoi")),
-                new SqlParameter("@days", days),
-                new SqlParameter("@gia", gia),
-                new SqlParameter("@ql", dlg.GetValue("QuyenLoi")),
-                new SqlParameter("@st", dlg.GetValue("TrangThai")));
+            var gt = JsonDataStore.Data.GoiTaps.FirstOrDefault(x => x.MaGoi == maGoi);
+            if (gt != null)
+            {
+                gt.TenGoi = dlg.GetValue("TenGoi");
+                gt.ThoiHanNgay = days;
+                gt.Gia = gia;
+                gt.QuyenLoi = dlg.GetValue("QuyenLoi");
+                gt.TrangThai = dlg.GetValue("TrangThai");
+                JsonDataStore.Save();
+            }
             LoadData();
         }
 
@@ -146,10 +141,11 @@ namespace QLGYM.Views
 
             try
             {
-                DbHelper.Execute("DELETE FROM dbo.GoiTap WHERE MaGoi=@id", new SqlParameter("@id", maGoi));
+                JsonDataStore.Data.GoiTaps.RemoveAll(x => x.MaGoi == maGoi);
+                JsonDataStore.Save();
                 LoadData();
             }
-            catch (SqlException)
+            catch (Exception)
             {
                 MessageBox.Show("Không thể xóa gói tập đang có hội viên sử dụng!", "Không thể xóa", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }

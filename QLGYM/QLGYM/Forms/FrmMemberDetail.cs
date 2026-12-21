@@ -1,5 +1,3 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -38,7 +36,7 @@ namespace QLGYM.Forms
             if (!string.IsNullOrEmpty(_editMaHV))
                 LoadMember(_editMaHV);
             else
-                _txtMaHV.Text = DbHelper.NextCode("dbo.HoiVien", "MaHV", "HV", 3);
+                _txtMaHV.Text = JsonDataStore.NextCode(JsonDataStore.Data.HoiViens.Select(x => x.MaHV), "HV", 3);
         }
 
         private void InitializeUi(string title)
@@ -114,37 +112,31 @@ namespace QLGYM.Forms
 
         private void LoadPackages()
         {
-            var dt = DbHelper.Query("SELECT MaGoi, TenGoi, ThoiHanNgay FROM dbo.GoiTap ORDER BY MaGoi");
             _packages.Clear();
             _cbGoiTap.Items.Clear();
-            foreach (DataRow row in dt.Rows)
+            foreach (var g in JsonDataStore.Data.GoiTaps.OrderBy(x => x.MaGoi))
             {
-                string ma = row["MaGoi"].ToString() ?? "";
-                string ten = row["TenGoi"].ToString() ?? "";
-                int days = Convert.ToInt32(row["ThoiHanNgay"]);
-                _packages.Add((ma, ten, days));
-                _cbGoiTap.Items.Add(ten);
+                _packages.Add((g.MaGoi, g.TenGoi, g.ThoiHanNgay));
+                _cbGoiTap.Items.Add(g.TenGoi);
             }
             if (_cbGoiTap.Items.Count > 0) _cbGoiTap.SelectedIndex = 0;
         }
 
         private void LoadMember(string maHV)
         {
-            var dt = DbHelper.Query("SELECT * FROM dbo.HoiVien WHERE MaHV = @id", new SqlParameter("@id", maHV));
-            if (dt.Rows.Count == 0) return;
-            var r = dt.Rows[0];
-            _txtMaHV.Text = r["MaHV"].ToString();
-            _txtHoTen.Text = r["HoTen"].ToString();
-            _txtSDT.Text = r["SDT"].ToString();
-            _cbGioiTinh.SelectedItem = r["GioiTinh"].ToString();
-            _txtEmail.Text = r["Email"]?.ToString() ?? "";
-            _txtDiaChi.Text = r["DiaChi"]?.ToString() ?? "";
-            if (r["NgaySinh"] != DBNull.Value) _dtNgaySinh.Value = Convert.ToDateTime(r["NgaySinh"]);
-            if (r["NgayBatDau"] != DBNull.Value) _dtNgayBatDau.Value = Convert.ToDateTime(r["NgayBatDau"]);
-            _cbTrangThai.SelectedItem = r["TrangThai"].ToString();
+            var r = JsonDataStore.Data.HoiViens.FirstOrDefault(x => x.MaHV == maHV);
+            if (r == null) return;
+            _txtMaHV.Text = r.MaHV;
+            _txtHoTen.Text = r.HoTen;
+            _txtSDT.Text = r.SDT;
+            _cbGioiTinh.SelectedItem = r.GioiTinh;
+            _txtEmail.Text = r.Email ?? "";
+            _txtDiaChi.Text = r.DiaChi ?? "";
+            if (r.NgaySinh.HasValue) _dtNgaySinh.Value = r.NgaySinh.Value;
+            if (r.NgayBatDau.HasValue) _dtNgayBatDau.Value = r.NgayBatDau.Value;
+            _cbTrangThai.SelectedItem = r.TrangThai;
 
-            string? maGoi = r["MaGoi"]?.ToString();
-            int idx = _packages.FindIndex(p => p.MaGoi == maGoi);
+            int idx = _packages.FindIndex(p => p.MaGoi == r.MaGoi);
             if (idx >= 0) _cbGoiTap.SelectedIndex = idx;
         }
 
@@ -169,40 +161,39 @@ namespace QLGYM.Forms
 
             if (string.IsNullOrEmpty(_editMaHV))
             {
-                DbHelper.Execute(
-                    @"INSERT INTO dbo.HoiVien (MaHV, HoTen, GioiTinh, NgaySinh, SDT, Email, DiaChi, MaGoi, NgayBatDau, NgayHetHan, TrangThai)
-                      VALUES (@MaHV, @HoTen, @GioiTinh, @NgaySinh, @SDT, @Email, @DiaChi, @MaGoi, @NgayBD, @NgayHH, @TrangThai)",
-                    new SqlParameter("@MaHV", _txtMaHV.Text.Trim()),
-                    new SqlParameter("@HoTen", _txtHoTen.Text.Trim()),
-                    new SqlParameter("@GioiTinh", _cbGioiTinh.Text),
-                    new SqlParameter("@NgaySinh", _dtNgaySinh.Value.Date),
-                    new SqlParameter("@SDT", _txtSDT.Text.Trim()),
-                    new SqlParameter("@Email", string.IsNullOrWhiteSpace(_txtEmail.Text) ? DBNull.Value : _txtEmail.Text.Trim()),
-                    new SqlParameter("@DiaChi", string.IsNullOrWhiteSpace(_txtDiaChi.Text) ? DBNull.Value : _txtDiaChi.Text.Trim()),
-                    new SqlParameter("@MaGoi", (object?)maGoi ?? DBNull.Value),
-                    new SqlParameter("@NgayBD", ngayBD),
-                    new SqlParameter("@NgayHH", ngayHH),
-                    new SqlParameter("@TrangThai", _cbTrangThai.Text));
+                JsonDataStore.Data.HoiViens.Add(new HoiVien
+                {
+                    MaHV = _txtMaHV.Text.Trim(),
+                    HoTen = _txtHoTen.Text.Trim(),
+                    GioiTinh = _cbGioiTinh.Text,
+                    NgaySinh = _dtNgaySinh.Value.Date,
+                    SDT = _txtSDT.Text.Trim(),
+                    Email = _txtEmail.Text.Trim(),
+                    DiaChi = _txtDiaChi.Text.Trim(),
+                    MaGoi = maGoi ?? "",
+                    NgayBatDau = ngayBD,
+                    NgayHetHan = ngayHH,
+                    TrangThai = _cbTrangThai.Text
+                });
             }
             else
             {
-                DbHelper.Execute(
-                    @"UPDATE dbo.HoiVien
-                      SET HoTen=@HoTen, GioiTinh=@GioiTinh, NgaySinh=@NgaySinh, SDT=@SDT, Email=@Email,
-                          DiaChi=@DiaChi, MaGoi=@MaGoi, NgayBatDau=@NgayBD, NgayHetHan=@NgayHH, TrangThai=@TrangThai
-                      WHERE MaHV=@MaHV",
-                    new SqlParameter("@MaHV", _editMaHV),
-                    new SqlParameter("@HoTen", _txtHoTen.Text.Trim()),
-                    new SqlParameter("@GioiTinh", _cbGioiTinh.Text),
-                    new SqlParameter("@NgaySinh", _dtNgaySinh.Value.Date),
-                    new SqlParameter("@SDT", _txtSDT.Text.Trim()),
-                    new SqlParameter("@Email", string.IsNullOrWhiteSpace(_txtEmail.Text) ? DBNull.Value : _txtEmail.Text.Trim()),
-                    new SqlParameter("@DiaChi", string.IsNullOrWhiteSpace(_txtDiaChi.Text) ? DBNull.Value : _txtDiaChi.Text.Trim()),
-                    new SqlParameter("@MaGoi", (object?)maGoi ?? DBNull.Value),
-                    new SqlParameter("@NgayBD", ngayBD),
-                    new SqlParameter("@NgayHH", ngayHH),
-                    new SqlParameter("@TrangThai", _cbTrangThai.Text));
+                var hv = JsonDataStore.Data.HoiViens.FirstOrDefault(x => x.MaHV == _editMaHV);
+                if (hv != null)
+                {
+                    hv.HoTen = _txtHoTen.Text.Trim();
+                    hv.GioiTinh = _cbGioiTinh.Text;
+                    hv.NgaySinh = _dtNgaySinh.Value.Date;
+                    hv.SDT = _txtSDT.Text.Trim();
+                    hv.Email = _txtEmail.Text.Trim();
+                    hv.DiaChi = _txtDiaChi.Text.Trim();
+                    hv.MaGoi = maGoi ?? "";
+                    hv.NgayBatDau = ngayBD;
+                    hv.NgayHetHan = ngayHH;
+                    hv.TrangThai = _cbTrangThai.Text;
+                }
             }
+            JsonDataStore.Save();
 
             DialogResult = DialogResult.OK;
             Close();

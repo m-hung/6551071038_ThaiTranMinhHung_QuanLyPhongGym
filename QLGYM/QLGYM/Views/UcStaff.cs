@@ -1,5 +1,3 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -61,23 +59,19 @@ namespace QLGYM.Views
         {
             string kw = _txtSearch.Text.Trim();
             string role = _cbRole.SelectedIndex > 0 ? _cbRole.Text : "";
-            var dt = DbHelper.Query(
-                @"SELECT MaNV, HoTen, Username, VaiTro, SDT, CaLam, TrangThai FROM dbo.TaiKhoan
-                  WHERE (@kw = '' OR MaNV LIKE @kwLike OR HoTen LIKE @kwLike OR Username LIKE @kwLike)
-                    AND (@r = '' OR VaiTro = @r)
-                  ORDER BY MaNV",
-                new SqlParameter("@kw", kw),
-                new SqlParameter("@kwLike", $"%{kw}%"),
-                new SqlParameter("@r", role));
+            var list = JsonDataStore.Data.TaiKhoans
+                .Where(t => (string.IsNullOrEmpty(kw) || t.MaNV.Contains(kw, StringComparison.OrdinalIgnoreCase) || t.HoTen.Contains(kw, StringComparison.OrdinalIgnoreCase) || t.Username.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                         && (string.IsNullOrEmpty(role) || t.VaiTro == role))
+                .OrderBy(t => t.MaNV);
 
             _dgv.Rows.Clear();
-            foreach (DataRow r in dt.Rows)
-                _dgv.Rows.Add(r["MaNV"], r["HoTen"], r["Username"], r["VaiTro"], r["SDT"], r["CaLam"], r["TrangThai"]);
+            foreach (var r in list)
+                _dgv.Rows.Add(r.MaNV, r.HoTen, r.Username, r.VaiTro, r.SDT, r.CaLam, r.TrangThai);
         }
 
         private void BtnAdd_Click(object? sender, EventArgs e)
         {
-            string nextId = DbHelper.NextCode("dbo.TaiKhoan", "MaNV", "NV", 2);
+            string nextId = JsonDataStore.NextCode(JsonDataStore.Data.TaiKhoans.Select(x => x.MaNV), "NV", 2);
             using var dlg = new CrudDialog("Thêm nhân viên & tài khoản", [
                 new CrudField { Key = "MaNV", Label = "Mã NV", Value = nextId, ReadOnly = true },
                 new CrudField { Key = "HoTen", Label = "Họ và tên *" },
@@ -89,24 +83,26 @@ namespace QLGYM.Views
             ]);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-            try
+            string u = dlg.GetValue("Username").Trim();
+            if (JsonDataStore.Data.TaiKhoans.Any(x => x.Username.Equals(u, StringComparison.OrdinalIgnoreCase)))
             {
-                DbHelper.Execute(
-                    @"INSERT INTO dbo.TaiKhoan (MaNV, HoTen, Username, PasswordHash, VaiTro, SDT, CaLam, TrangThai)
-                      VALUES (@id, @ten, @u, @p, @role, @sdt, @ca, N'Đang hoạt động')",
-                    new SqlParameter("@id", dlg.GetValue("MaNV")),
-                    new SqlParameter("@ten", dlg.GetValue("HoTen")),
-                    new SqlParameter("@u", dlg.GetValue("Username")),
-                    new SqlParameter("@p", DbHelper.HashPassword(dlg.GetValue("Password"))),
-                    new SqlParameter("@role", dlg.GetValue("VaiTro")),
-                    new SqlParameter("@sdt", dlg.GetValue("SDT")),
-                    new SqlParameter("@ca", dlg.GetValue("CaLam")));
-                LoadData();
+                MessageBox.Show("Tên đăng nhập đã tồn tại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
             }
-            catch (SqlException ex)
+
+            JsonDataStore.Data.TaiKhoans.Add(new TaiKhoan
             {
-                MessageBox.Show("Không thể thêm tài khoản: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+                MaNV = dlg.GetValue("MaNV"),
+                HoTen = dlg.GetValue("HoTen"),
+                Username = u,
+                PasswordHash = DbHelper.HashPassword(dlg.GetValue("Password")),
+                VaiTro = dlg.GetValue("VaiTro"),
+                SDT = dlg.GetValue("SDT"),
+                CaLam = dlg.GetValue("CaLam"),
+                TrangThai = "Đang hoạt động"
+            });
+            JsonDataStore.Save();
+            LoadData();
         }
 
         private void BtnEdit_Click(object? sender, EventArgs e)
@@ -122,13 +118,15 @@ namespace QLGYM.Views
             ]);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-            DbHelper.Execute(
-                "UPDATE dbo.TaiKhoan SET HoTen=@ten, VaiTro=@role, SDT=@sdt, CaLam=@ca WHERE MaNV=@id",
-                new SqlParameter("@id", maNV),
-                new SqlParameter("@ten", dlg.GetValue("HoTen")),
-                new SqlParameter("@role", dlg.GetValue("VaiTro")),
-                new SqlParameter("@sdt", dlg.GetValue("SDT")),
-                new SqlParameter("@ca", dlg.GetValue("CaLam")));
+            var nv = JsonDataStore.Data.TaiKhoans.FirstOrDefault(x => x.MaNV == maNV);
+            if (nv != null)
+            {
+                nv.HoTen = dlg.GetValue("HoTen");
+                nv.VaiTro = dlg.GetValue("VaiTro");
+                nv.SDT = dlg.GetValue("SDT");
+                nv.CaLam = dlg.GetValue("CaLam");
+                JsonDataStore.Save();
+            }
             LoadData();
         }
 
@@ -145,9 +143,12 @@ namespace QLGYM.Views
             string newPass = dlg.GetValue("NewPass");
             if (string.IsNullOrEmpty(newPass)) return;
 
-            DbHelper.Execute("UPDATE dbo.TaiKhoan SET PasswordHash=@p WHERE MaNV=@id",
-                new SqlParameter("@p", DbHelper.HashPassword(newPass)),
-                new SqlParameter("@id", maNV));
+            var nv = JsonDataStore.Data.TaiKhoans.FirstOrDefault(x => x.MaNV == maNV);
+            if (nv != null)
+            {
+                nv.PasswordHash = DbHelper.HashPassword(newPass);
+                JsonDataStore.Save();
+            }
             MessageBox.Show("Đã cập nhật mật khẩu thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -158,9 +159,12 @@ namespace QLGYM.Views
             string cur = _dgv.CurrentRow.Cells["TrangThai"].Value?.ToString() ?? "";
             string next = cur == "Đang hoạt động" ? "Tạm khóa" : "Đang hoạt động";
 
-            DbHelper.Execute("UPDATE dbo.TaiKhoan SET TrangThai=@st WHERE MaNV=@id",
-                new SqlParameter("@st", next),
-                new SqlParameter("@id", maNV));
+            var nv = JsonDataStore.Data.TaiKhoans.FirstOrDefault(x => x.MaNV == maNV);
+            if (nv != null)
+            {
+                nv.TrangThai = next;
+                JsonDataStore.Save();
+            }
             LoadData();
         }
     }

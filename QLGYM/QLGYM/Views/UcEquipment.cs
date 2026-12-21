@@ -1,5 +1,3 @@
-using System.Data;
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -69,31 +67,26 @@ namespace QLGYM.Views
             string area = _cbArea.SelectedIndex > 0 ? _cbArea.Text : "";
             string state = _cbState.SelectedIndex > 0 ? _cbState.Text : "";
 
-            var dt = DbHelper.Query(
-                @"SELECT MaTB, TenTB, Loai, KhuVuc, NgayNhap, HanBaoTri, TinhTrang FROM dbo.ThietBi
-                  WHERE (@kw = '' OR MaTB LIKE @kwLike OR TenTB LIKE @kwLike)
-                    AND (@ar = '' OR KhuVuc = @ar)
-                    AND (@st = '' OR TinhTrang = @st)
-                  ORDER BY MaTB",
-                new SqlParameter("@kw", kw),
-                new SqlParameter("@kwLike", $"%{kw}%"),
-                new SqlParameter("@ar", area),
-                new SqlParameter("@st", state));
+            var list = JsonDataStore.Data.ThietBis
+                .Where(t => (string.IsNullOrEmpty(kw) || t.MaTB.Contains(kw, StringComparison.OrdinalIgnoreCase) || t.TenTB.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                         && (string.IsNullOrEmpty(area) || t.KhuVuc == area)
+                         && (string.IsNullOrEmpty(state) || t.TinhTrang == state))
+                .OrderBy(t => t.MaTB);
 
             _dgv.Rows.Clear();
-            foreach (DataRow r in dt.Rows)
+            foreach (var r in list)
             {
                 _dgv.Rows.Add(
-                    r["MaTB"], r["TenTB"], r["Loai"], r["KhuVuc"],
-                    Convert.ToDateTime(r["NgayNhap"]).ToString("dd/MM/yyyy"),
-                    Convert.ToDateTime(r["HanBaoTri"]).ToString("dd/MM/yyyy"),
-                    r["TinhTrang"]);
+                    r.MaTB, r.TenTB, r.Loai, r.KhuVuc,
+                    r.NgayNhap?.ToString("dd/MM/yyyy") ?? "",
+                    r.HanBaoTri?.ToString("dd/MM/yyyy") ?? "",
+                    r.TinhTrang);
             }
         }
 
         private void BtnAdd_Click(object? sender, EventArgs e)
         {
-            string nextId = DbHelper.NextCode("dbo.ThietBi", "MaTB", "TB", 2);
+            string nextId = JsonDataStore.NextCode(JsonDataStore.Data.ThietBis.Select(x => x.MaTB), "TB", 2);
             using var dlg = new CrudDialog("Thêm thiết bị mới", [
                 new CrudField { Key = "MaTB", Label = "Mã TB", Value = nextId, ReadOnly = true },
                 new CrudField { Key = "TenTB", Label = "Tên thiết bị *" },
@@ -105,15 +98,17 @@ namespace QLGYM.Views
             ]);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-            DbHelper.Execute(
-                "INSERT INTO dbo.ThietBi (MaTB, TenTB, Loai, KhuVuc, NgayNhap, HanBaoTri, TinhTrang) VALUES (@id, @ten, @loai, @kv, @nn, @hb, @tt)",
-                new SqlParameter("@id", dlg.GetValue("MaTB")),
-                new SqlParameter("@ten", dlg.GetValue("TenTB")),
-                new SqlParameter("@loai", dlg.GetValue("Loai")),
-                new SqlParameter("@kv", dlg.GetValue("KhuVuc")),
-                new SqlParameter("@nn", DateTime.Parse(dlg.GetValue("NgayNhap"))),
-                new SqlParameter("@hb", DateTime.Parse(dlg.GetValue("HanBaoTri"))),
-                new SqlParameter("@tt", dlg.GetValue("TinhTrang")));
+            JsonDataStore.Data.ThietBis.Add(new ThietBi
+            {
+                MaTB = dlg.GetValue("MaTB"),
+                TenTB = dlg.GetValue("TenTB"),
+                Loai = dlg.GetValue("Loai"),
+                KhuVuc = dlg.GetValue("KhuVuc"),
+                NgayNhap = DateTime.Parse(dlg.GetValue("NgayNhap")),
+                HanBaoTri = DateTime.Parse(dlg.GetValue("HanBaoTri")),
+                TinhTrang = dlg.GetValue("TinhTrang")
+            });
+            JsonDataStore.Save();
             LoadData();
         }
 
@@ -130,13 +125,15 @@ namespace QLGYM.Views
             ]);
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-            DbHelper.Execute(
-                "UPDATE dbo.ThietBi SET TenTB=@ten, Loai=@loai, KhuVuc=@kv, TinhTrang=@tt WHERE MaTB=@id",
-                new SqlParameter("@id", maTB),
-                new SqlParameter("@ten", dlg.GetValue("TenTB")),
-                new SqlParameter("@loai", dlg.GetValue("Loai")),
-                new SqlParameter("@kv", dlg.GetValue("KhuVuc")),
-                new SqlParameter("@tt", dlg.GetValue("TinhTrang")));
+            var tb = JsonDataStore.Data.ThietBis.FirstOrDefault(x => x.MaTB == maTB);
+            if (tb != null)
+            {
+                tb.TenTB = dlg.GetValue("TenTB");
+                tb.Loai = dlg.GetValue("Loai");
+                tb.KhuVuc = dlg.GetValue("KhuVuc");
+                tb.TinhTrang = dlg.GetValue("TinhTrang");
+                JsonDataStore.Save();
+            }
             LoadData();
         }
 
@@ -144,7 +141,12 @@ namespace QLGYM.Views
         {
             if (_dgv.CurrentRow == null) return;
             string maTB = _dgv.CurrentRow.Cells["MaTB"].Value?.ToString() ?? "";
-            DbHelper.Execute("UPDATE dbo.ThietBi SET TinhTrang=N'Cần bảo trì' WHERE MaTB=@id", new SqlParameter("@id", maTB));
+            var tb = JsonDataStore.Data.ThietBis.FirstOrDefault(x => x.MaTB == maTB);
+            if (tb != null)
+            {
+                tb.TinhTrang = "Cần bảo trì";
+                JsonDataStore.Save();
+            }
             LoadData();
         }
 
@@ -153,7 +155,8 @@ namespace QLGYM.Views
             if (_dgv.CurrentRow == null) return;
             string maTB = _dgv.CurrentRow.Cells["MaTB"].Value?.ToString() ?? "";
             if (MessageBox.Show($"Xóa thiết bị {maTB}?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-            DbHelper.Execute("DELETE FROM dbo.ThietBi WHERE MaTB=@id", new SqlParameter("@id", maTB));
+            JsonDataStore.Data.ThietBis.RemoveAll(x => x.MaTB == maTB);
+            JsonDataStore.Save();
             LoadData();
         }
     }

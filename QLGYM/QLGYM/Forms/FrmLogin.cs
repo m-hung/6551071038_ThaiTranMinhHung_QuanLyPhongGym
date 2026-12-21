@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using QLGYM.Data;
 using QLGYM.UI;
 
@@ -201,28 +200,25 @@ namespace QLGYM.Forms
                 try
                 {
                     string hash = DbHelper.HashPassword(pass);
-                    var dt = DbHelper.Query(
-                        "SELECT MaNV, HoTen, Username, VaiTro, TrangThai FROM dbo.TaiKhoan WHERE Username = @u AND PasswordHash = @p",
-                        new SqlParameter("@u", user),
-                        new SqlParameter("@p", hash));
+                    var acc = JsonDataStore.Data.TaiKhoans.FirstOrDefault(t =>
+                        t.Username.Equals(user, StringComparison.OrdinalIgnoreCase) && t.PasswordHash == hash);
 
-                    if (dt.Rows.Count == 0)
+                    if (acc == null)
                     {
                         MessageBox.Show("Sai tên đăng nhập hoặc mật khẩu!", "Đăng nhập thất bại", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
 
-                    var row = dt.Rows[0];
-                    if (row["TrangThai"].ToString() != "Đang hoạt động")
+                    if (acc.TrangThai != "Đang hoạt động")
                     {
                         MessageBox.Show("Tài khoản này đang bị tạm khóa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
 
-                    SessionContext.MaNV = row["MaNV"].ToString() ?? "";
-                    SessionContext.HoTen = row["HoTen"].ToString() ?? "";
-                    SessionContext.Username = row["Username"].ToString() ?? "";
-                    SessionContext.VaiTro = row["VaiTro"].ToString() ?? "";
+                    SessionContext.MaNV = acc.MaNV;
+                    SessionContext.HoTen = acc.HoTen;
+                    SessionContext.Username = acc.Username;
+                    SessionContext.VaiTro = acc.VaiTro;
 
                     DialogResult = DialogResult.OK;
                     Close();
