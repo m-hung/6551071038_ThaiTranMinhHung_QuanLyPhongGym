@@ -19,3 +19,18 @@
 9. **Quản lý hóa đơn:** Lập hóa đơn đăng ký/gia hạn gói tập, theo dõi lịch sử thanh toán và doanh thu.
 10. **Báo cáo & Thống kê:** Tổng hợp báo cáo doanh thu, lượng hội viên mới, tần suất check-in theo khoảng thời gian.
 11. **Cài đặt hệ thống:** Cấu hình thông tin phòng gym và các thiết lập vận hành chung của ứng dụng.
+
+## Hướng dẫn chạy dự án
+
+### Cách 1: Chạy trực tiếp file đã đóng gói (`.exe`)
+1. Mở thư mục `QLGYM\QLGYM\bin\Release\net10.0-windows\publish\`
+2. Nhấp đúp vào file **`QLGYM.exe`** để khởi chạy ứng dụng (yêu cầu máy có cài sẵn [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)).
+3. Ứng dụng sử dụng file **`gym_data.json`** (tự động tạo cùng thư mục với `QLGYM.exe` khi chạy lần đầu) để lưu trữ toàn bộ dữ liệu, **không cần cài đặt SQL Server**.
+
+### Cách 2: Chạy từ mã nguồn
+1. Mở file `QLGYM\QLGYM.slnx` bằng **Visual Studio 2022/2026** (hoặc chạy lệnh `dotnet run --project QLGYM\QLGYM\QLGYM.csproj`).
+2. Nhấn **F5** để biên dịch và chạy ứng dụng.
+
+### Tài khoản đăng nhập mặc định
+- **Tên đăng nhập:** `admin`
+- **Mật khẩu:** `123456`
